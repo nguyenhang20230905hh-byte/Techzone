@@ -46,6 +46,26 @@ export default function SettingsManager({ initial }: { initial: SiteSettings }) 
           className="w-full rounded border border-line px-3 py-1.5 text-sm"
         />
       </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div>
+          <label className="mb-1 block text-sm font-semibold text-ink/70">Hotline (thanh trên cùng)</label>
+          <input
+            value={settings.hotline}
+            onChange={(e) => setSettings({ ...settings, hotline: e.target.value })}
+            placeholder="04556 — để trống để ẩn"
+            className="w-full rounded border border-line px-3 py-1.5 text-sm"
+          />
+        </div>
+        <div>
+          <label className="mb-1 block text-sm font-semibold text-ink/70">SĐT/Zalo liên hệ quảng cáo</label>
+          <input
+            value={settings.adPhone}
+            onChange={(e) => setSettings({ ...settings, adPhone: e.target.value })}
+            placeholder="0333122005 — để trống để ẩn"
+            className="w-full rounded border border-line px-3 py-1.5 text-sm"
+          />
+        </div>
+      </div>
 
       <fieldset className="rounded border border-line p-3">
         <legend className="px-1 text-sm font-semibold text-ink/70">Banner quảng cáo đầu trang</legend>
