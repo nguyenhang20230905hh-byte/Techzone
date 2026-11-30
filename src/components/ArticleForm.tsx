@@ -3,7 +3,11 @@
 import type React from "react";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { upload } from "@vercel/blob/client";
 import { ARTICLE_AUTHORS } from "@/lib/constants";
+import { getVideoEmbed } from "@/lib/utils";
+
+const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
 
 type Category = { id: string; name: string };
 
@@ -29,6 +33,7 @@ export default function ArticleForm({
   const isEdit = Boolean(initial);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const contentImageInputRef = useRef<HTMLInputElement>(null);
+  const contentVideoInputRef = useRef<HTMLInputElement>(null);
   const contentRef = useRef<HTMLTextAreaElement>(null);
 
   const [title, setTitle] = useState(initial?.title || "");
@@ -41,6 +46,7 @@ export default function ArticleForm({
   const [coverImageUrl, setCoverImageUrl] = useState(initial?.coverImageUrl || "");
   const [uploading, setUploading] = useState(false);
   const [contentImageUploading, setContentImageUploading] = useState(false);
+  const [contentVideoUploading, setContentVideoUploading] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -117,6 +123,89 @@ export default function ArticleForm({
     const file = e.target.files?.[0];
     e.target.value = ""; // cho phép chọn lại đúng file đó lần nữa nếu cần
     if (file) insertImageAtCursor(file);
+  }
+
+  // Chèn 1 khối (dòng riêng, cách đoạn trên/dưới) vào ĐÚNG VỊ TRÍ con trỏ trong ô
+  // nội dung rồi đặt lại con trỏ ngay sau khối vừa chèn.
+  function insertBlockAtCursor(markdown: string, caretPos: number) {
+    const block = `\n\n${markdown}\n\n`;
+    setContent((prev) => prev.slice(0, caretPos) + block + prev.slice(caretPos));
+    requestAnimationFrame(() => {
+      const el = contentRef.current;
+      if (el) {
+        const nextPos = caretPos + block.length;
+        el.focus();
+        el.setSelectionRange(nextPos, nextPos);
+      }
+    });
+  }
+
+  // Tải video lên. Có Vercel Blob: trình duyệt tải thẳng lên Blob (không đi qua
+  // hàm serverless vốn chỉ nhận ~4,5MB/request); route /api/upload/video chỉ cấp
+  // token cho ADMIN. Chạy dev local (không có token): gửi multipart, lưu vào public/uploads.
+  async function uploadVideoFile(file: File): Promise<string> {
+    if (!VIDEO_TYPES.includes(file.type)) {
+      throw new Error("Chỉ chấp nhận video MP4, WEBM hoặc MOV (khuyên dùng MP4).");
+    }
+    const modeRes = await fetch("/api/upload/video");
+    const mode = await parseJsonResponse(modeRes);
+    if (!modeRes.ok) throw new Error(mode.error || "Không kiểm tra được cấu hình tải video.");
+    if (file.size > mode.maxMB * 1024 * 1024) {
+      throw new Error(`Video tối đa ${mode.maxMB}MB (video này ${(file.size / 1024 / 1024).toFixed(0)}MB).`);
+    }
+
+    if (mode.mode === "blob") {
+      const safeName = file.name.replace(/[^\w.-]+/g, "-").slice(-60) || "video.mp4";
+      const blob = await upload(`techzone/videos/${safeName}`, file, {
+        access: "public",
+        handleUploadUrl: "/api/upload/video",
+        multipart: true,
+      });
+      return blob.url;
+    }
+
+    const formData = new FormData();
+    formData.append("file", file);
+    const res = await fetch("/api/upload/video", { method: "POST", body: formData });
+    const data = await parseJsonResponse(res);
+    if (!res.ok) throw new Error(data.error || "Tải video thất bại.");
+    return data.url as string;
+  }
+
+  async function insertVideoAtCursor(file: File) {
+    setError("");
+    const caretPos = contentRef.current ? contentRef.current.selectionStart : content.length;
+    setContentVideoUploading(true);
+    try {
+      const url = await uploadVideoFile(file);
+      insertBlockAtCursor(`@[video](${url})`, caretPos);
+    } catch (err: any) {
+      setError(err.message || "Tải video thất bại.");
+    } finally {
+      setContentVideoUploading(false);
+    }
+  }
+
+  function handleContentVideoPick(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (file) insertVideoAtCursor(file);
+  }
+
+  // Chèn video YouTube/Vimeo bằng link — không tốn dung lượng lưu trữ, và là cách
+  // nên dùng cho video dài hoặc nặng.
+  function insertVideoLinkAtCursor() {
+    const caretPos = contentRef.current ? contentRef.current.selectionStart : content.length;
+    const url = window.prompt("Dán link video YouTube hoặc Vimeo:");
+    if (!url) return;
+    const trimmedUrl = url.trim();
+    if (!/^https:\/\//i.test(trimmedUrl) || getVideoEmbed(trimmedUrl).kind === "file") {
+      setError("Link phải là video YouTube hoặc Vimeo (bắt đầu bằng https://).");
+      return;
+    }
+    setError("");
+    const caption = (window.prompt("Chú thích video (có thể để trống):", "") || "").replace(/[\[\]]/g, "").trim();
+    insertBlockAtCursor(caption ? `@[video: ${caption}](${trimmedUrl})` : `@[video](${trimmedUrl})`, caretPos);
   }
 
   // Chèn "[nhãn](url)" ở đúng vị trí con trỏ/đoạn đang bôi đen trong ô nội
@@ -290,7 +379,7 @@ export default function ArticleForm({
       <div>
         <div className="mb-1 flex items-center justify-between">
           <label className="block text-sm font-semibold text-ink/70">Nội dung bài viết</label>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <button
               type="button"
               onClick={insertLinkAtCursor}
@@ -306,12 +395,34 @@ export default function ArticleForm({
             >
               {contentImageUploading ? "Đang tải ảnh..." : "🖼️ Chèn ảnh"}
             </button>
+            <button
+              type="button"
+              onClick={() => contentVideoInputRef.current?.click()}
+              disabled={contentVideoUploading}
+              className="rounded border border-line px-2.5 py-1 text-xs font-semibold text-ink/70 hover:border-electric hover:text-electric disabled:opacity-60"
+            >
+              {contentVideoUploading ? "Đang tải video..." : "🎬 Tải video lên"}
+            </button>
+            <button
+              type="button"
+              onClick={insertVideoLinkAtCursor}
+              className="rounded border border-line px-2.5 py-1 text-xs font-semibold text-ink/70 hover:border-electric hover:text-electric"
+            >
+              ▶️ Link YouTube/Vimeo
+            </button>
           </div>
           <input
             ref={contentImageInputRef}
             type="file"
             accept="image/*"
             onChange={handleContentImagePick}
+            className="hidden"
+          />
+          <input
+            ref={contentVideoInputRef}
+            type="file"
+            accept="video/mp4,video/webm,video/quicktime"
+            onChange={handleContentVideoPick}
             className="hidden"
           />
         </div>
@@ -324,7 +435,10 @@ export default function ArticleForm({
           <code className="rounded bg-mist px-1">![](...)</code> rồi dán vào chỗ khác. Để chèn liên
           kết ra trang ngoài: bôi đen đoạn chữ muốn làm nhãn (hoặc không cần) rồi bấm{" "}
           <strong>Chèn liên kết</strong>, hoặc tự gõ theo cú pháp{" "}
-          <code className="rounded bg-mist px-1">[nhãn hiển thị](https://...)</code>.
+          <code className="rounded bg-mist px-1">[nhãn hiển thị](https://...)</code>. Để chèn video: bấm{" "}
+          <strong>Tải video lên</strong> (MP4/WEBM, khuyên dùng MP4; tải lên có thể mất vài phút, đừng đóng
+          trang) hoặc <strong>Link YouTube/Vimeo</strong>; video là một dòng riêng dạng{" "}
+          <code className="rounded bg-mist px-1">@[video: chú thích](...)</code>, cắt/dán dòng đó để đổi vị trí.
         </p>
         <textarea
           ref={contentRef}
@@ -346,7 +460,7 @@ export default function ArticleForm({
 
       <button
         type="submit"
-        disabled={submitting || uploading}
+        disabled={submitting || uploading || contentVideoUploading || contentImageUploading}
         className="rounded-full bg-electric px-6 py-2.5 text-sm font-semibold text-white hover:bg-electric-light disabled:opacity-60"
       >
         {submitting ? "Đang lưu..." : isEdit ? "Lưu thay đổi" : "Đăng bài"}
