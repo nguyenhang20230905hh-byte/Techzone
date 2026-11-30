@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { estimateReadingMinutes, extractContentImageUrls } from "@/lib/utils";
+import { estimateReadingMinutes, extractContentMediaUrls } from "@/lib/utils";
 import { ARTICLE_AUTHORS } from "@/lib/constants";
 import { del } from "@vercel/blob";
 
@@ -84,12 +84,12 @@ export async function PATCH(req: Request, { params }: { params: { slug: string }
       }
     }
 
-    // Ảnh chèn trong nội dung cũ mà bản nội dung mới không còn dùng nữa.
+    // Ảnh/video chèn trong nội dung cũ mà bản nội dung mới không còn dùng nữa.
     if (data.content) {
-      const oldUrls = extractContentImageUrls(article.content).filter((url) =>
+      const oldUrls = extractContentMediaUrls(article.content).filter((url) =>
         url.includes(".blob.vercel-storage.com")
       );
-      const newUrls = new Set(extractContentImageUrls(data.content));
+      const newUrls = new Set(extractContentMediaUrls(data.content));
       const removedUrls = oldUrls.filter((url) => !newUrls.has(url));
       for (const url of removedUrls) {
         try {
@@ -143,7 +143,7 @@ export async function DELETE(_req: Request, { params }: { params: { slug: string
   // không có cột riêng trong DB (chỉ nằm trong text content), kiểm tra "còn
   // dùng ở bài khác không" bằng cách tìm URL đó trong content của các bài còn lại.
   if (process.env.BLOB_READ_WRITE_TOKEN) {
-    const contentImageUrls = extractContentImageUrls(article.content).filter((url) =>
+    const contentImageUrls = extractContentMediaUrls(article.content).filter((url) =>
       url.includes(".blob.vercel-storage.com")
     );
     for (const url of contentImageUrls) {
