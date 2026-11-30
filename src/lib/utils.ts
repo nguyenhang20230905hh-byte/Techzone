@@ -80,6 +80,8 @@ export function isValidEmail(email: string): boolean {
  *  - Dòng bắt đầu bằng "- " (liên tiếp) => danh sách
  *  - Các đoạn còn lại cách nhau bằng dòng trống => <p>
  *  - Dòng riêng dạng "![alt text](url)" => ảnh chèn giữa bài (xem IMAGE_LINE_RE)
+ *  - Dòng riêng dạng "@[video: chú thích](url)" => video chèn giữa bài (xem VIDEO_LINE_RE).
+ *    url là file video (mp4/webm...) đã tải lên, hoặc link YouTube / Vimeo.
  *  - Trong 1 đoạn văn/tiêu đề/gạch đầu dòng, "[nhãn](url)" => liên kết ra ngoài
  *    (xem parseInlineSegments) — khác cú pháp ảnh ở chỗ không có dấu "!" phía trước.
  * Hàm này tách thành các khối có cấu trúc để component render ra HTML an toàn
@@ -89,11 +91,17 @@ export type ContentBlock =
   | { type: "heading"; text: string }
   | { type: "paragraph"; text: string }
   | { type: "list"; items: string[] }
-  | { type: "image"; url: string; alt: string };
+  | { type: "image"; url: string; alt: string }
+  | { type: "video"; url: string; caption: string };
 
 // Dòng ảnh phải đứng riêng một dòng, dạng "![mô tả ảnh](url)" — mô tả có thể để trống.
 // Khớp với markdown ảnh chuẩn để tương thích ngược nếu sau này đổi sang renderer khác.
 const IMAGE_LINE_RE = /^!\[([^\]]*)\]\((\S+)\)$/;
+
+// Dòng video đứng riêng một dòng: "@[video](url)" hoặc "@[video: chú thích](url)".
+// Chỉ nhận url https:// hoặc "/uploads/..." (file lưu local khi chạy dev) — mọi
+// scheme khác (javascript:, data:...) không khớp nên bị coi là đoạn văn thường.
+const VIDEO_LINE_RE = /^@\[video(?:\s*:\s*([^\]]*))?\]\(((?:https:\/\/|\/uploads\/)\S+)\)$/i;
 
 export function parseArticleContent(raw: string): ContentBlock[] {
   const lines = raw.replace(/\r\n/g, "\n").split("\n");
@@ -117,10 +125,15 @@ export function parseArticleContent(raw: string): ContentBlock[] {
   for (const rawLine of lines) {
     const line = rawLine.trim();
     const imageMatch = line.match(IMAGE_LINE_RE);
+    const videoMatch = line.match(VIDEO_LINE_RE);
     if (line.startsWith("## ")) {
       flushParagraph();
       flushList();
       blocks.push({ type: "heading", text: line.slice(3).trim() });
+    } else if (videoMatch) {
+      flushParagraph();
+      flushList();
+      blocks.push({ type: "video", caption: (videoMatch[1] || "").trim(), url: videoMatch[2].trim() });
     } else if (imageMatch) {
       flushParagraph();
       flushList();
@@ -172,27 +185,98 @@ export function extractContentImageUrls(raw: string): string[] {
     .map((b) => b.url);
 }
 
-/** Cắt bài viết ở khoảng N từ đầu cho phần xem trước khi dính paywall. */
+/**
+ * URL của mọi file media (ảnh + video) chèn trong nội dung — dùng để dọn file
+ * trên Vercel Blob khi sửa/xoá bài. Link YouTube/Vimeo không phải file của mình
+ * nên bị loại (không có gì để xoá, và cũng không được phép xoá).
+ */
+export function extractContentMediaUrls(raw: string): string[] {
+  const urls: string[] = [];
+  for (const b of parseArticleContent(raw)) {
+    if (b.type === "image") urls.push(b.url);
+    else if (b.type === "video" && getVideoEmbed(b.url).kind === "file") urls.push(b.url);
+  }
+  return urls;
+}
+
+export type VideoEmbed =
+  | { kind: "youtube"; src: string }
+  | { kind: "vimeo"; src: string }
+  | { kind: "file"; src: string };
+
+/**
+ * Nhận diện nguồn video. YouTube/Vimeo => trả về địa chỉ nhúng (iframe) chuẩn,
+ * dựng lại từ ID đã kiểm tra — KHÔNG dùng nguyên URL người nhập làm src của
+ * iframe. Các URL còn lại coi là file video trực tiếp (thẻ <video>).
+ */
+export function getVideoEmbed(url: string): VideoEmbed {
+  try {
+    const u = new URL(url, "https://placeholder.invalid");
+    const host = u.hostname.replace(/^www\./, "").replace(/^m\./, "");
+    const ytId = (id: string | null | undefined) => (id && /^[\w-]{11}$/.test(id) ? id : null);
+
+    if (host === "youtu.be") {
+      const id = ytId(u.pathname.slice(1).split("/")[0]);
+      if (id) return { kind: "youtube", src: `https://www.youtube-nocookie.com/embed/${id}` };
+    }
+    if (host === "youtube.com" || host === "youtube-nocookie.com") {
+      const parts = u.pathname.split("/").filter(Boolean);
+      const id =
+        u.pathname === "/watch"
+          ? ytId(u.searchParams.get("v"))
+          : ["embed", "shorts", "live"].includes(parts[0])
+          ? ytId(parts[1])
+          : null;
+      if (id) return { kind: "youtube", src: `https://www.youtube-nocookie.com/embed/${id}` };
+    }
+    if (host === "vimeo.com" || host === "player.vimeo.com") {
+      const id = u.pathname.split("/").filter(Boolean).find((seg) => /^\d+$/.test(seg));
+      if (id) return { kind: "vimeo", src: `https://player.vimeo.com/video/${id}` };
+    }
+  } catch {
+    // URL lỗi -> coi như file trực tiếp
+  }
+  return { kind: "file", src: url };
+}
+
+/**
+ * Cắt bài viết ở khoảng N từ đầu cho phần xem trước khi dính paywall.
+ *  - Cắt theo từng dòng nên giữ nguyên xuống dòng/đoạn/tiêu đề (trước đây nối
+ *    mọi thứ thành 1 đoạn duy nhất làm vỡ định dạng).
+ *  - Dòng VIDEO luôn bị bỏ khỏi bản xem trước: URL video là nội dung trả phí, để
+ *    lọt vào HTML là người chưa có Premium xem được video.
+ *  - Không bao giờ để lại cú pháp link "[nhãn](url" dang dở ở điểm cắt.
+ */
 export function truncateContent(raw: string, wordLimit = 120): string {
-  const words = raw.trim().split(/\s+/);
-  if (words.length <= wordLimit) return raw;
-  let truncated = words.slice(0, wordLimit).join(" ");
-  // Nếu điểm cắt rơi vào giữa 1 dòng ảnh "![alt](url)" (đã thấy "![" nhưng chưa
-  // có ")" đóng lại), bỏ hẳn phần ảnh dang dở đó - tránh hiện ký tự markdown vỡ
-  // ("![cover](https://..." không khép) ở bản xem trước cho khách chưa có Premium.
-  const lastImageStart = truncated.lastIndexOf("![");
-  if (lastImageStart !== -1 && !truncated.slice(lastImageStart).includes(")")) {
-    truncated = truncated.slice(0, lastImageStart).trim();
+  const lines = raw.replace(/\r\n/g, "\n").trim().split("\n");
+  const out: string[] = [];
+  let count = 0;
+
+  for (const line of lines) {
+    const t = line.trim();
+    // Bỏ MỌI dòng bắt đầu bằng "@[video" (kể cả dòng gõ sai cú pháp/URL không hợp lệ,
+    // vốn sẽ hiện ra dưới dạng chữ thô kèm URL) — không để lộ URL video trả phí.
+    if (/^@\[video/i.test(t)) continue;
+    if (IMAGE_LINE_RE.test(t)) {
+      out.push(line);
+      continue;
+    }
+    const words = t ? t.split(/\s+/) : [];
+    if (count + words.length <= wordLimit) {
+      out.push(line);
+      count += words.length;
+      continue;
+    }
+
+    // Điểm cắt rơi vào dòng này.
+    let partial = words.slice(0, Math.max(0, wordLimit - count)).join(" ");
+    const lastLinkStart = partial.lastIndexOf("[");
+    if (lastLinkStart !== -1 && !partial.slice(lastLinkStart).includes(")")) {
+      partial = partial.slice(0, lastLinkStart).trim();
+    }
+    out.push(partial ? partial + "…" : "…");
+    return out.join("\n");
   }
-  // Tương tự, nếu điểm cắt rơi vào giữa 1 liên kết "[nhãn](url)" dang dở thì bỏ
-  // hẳn phần đó, tránh hiện cú pháp vỡ ở bản xem trước Premium.
-  const lastLinkStart = truncated.lastIndexOf("[");
-  if (
-    lastLinkStart !== -1 &&
-    truncated[lastLinkStart - 1] !== "!" &&
-    !truncated.slice(lastLinkStart).includes(")")
-  ) {
-    truncated = truncated.slice(0, lastLinkStart).trim();
-  }
-  return truncated + "…";
+
+  return out.join("\n");
 }
