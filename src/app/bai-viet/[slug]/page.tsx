@@ -8,7 +8,13 @@ import { getArticleBySlug, getRelatedArticles, CARD_SELECT } from "@/lib/queries
 import { getSiteSettings } from "@/lib/settings";
 import { prisma } from "@/lib/prisma";
 import { getReaderAccess } from "@/lib/premium";
-import { formatVietnameseDate, parseArticleContent, parseInlineSegments, truncateContent } from "@/lib/utils";
+import {
+  formatVietnameseDate,
+  getVideoEmbed,
+  parseArticleContent,
+  parseInlineSegments,
+  truncateContent,
+} from "@/lib/utils";
 import ArticleCard from "@/components/ArticleCard";
 import ViewTracker from "@/components/ViewTracker";
 import AISummaryButton from "@/components/AISummaryButton";
@@ -70,6 +76,34 @@ function ArticleBody({ content }: { content: string }) {
               {b.alt && <figcaption>{b.alt}</figcaption>}
             </figure>
           );
+        if (b.type === "video") {
+          const embed = getVideoEmbed(b.url);
+          return (
+            <figure key={i}>
+              {embed.kind === "file" ? (
+                // eslint-disable-next-line jsx-a11y/media-has-caption
+                <video
+                  src={embed.src}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  className="aspect-video w-full rounded-sm bg-black"
+                />
+              ) : (
+                <iframe
+                  src={embed.src}
+                  title={b.caption || "Video"}
+                  loading="lazy"
+                  allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                  allowFullScreen
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  className="aspect-video w-full rounded-sm bg-black"
+                />
+              )}
+              {b.caption && <figcaption>{b.caption}</figcaption>}
+            </figure>
+          );
+        }
         return <p key={i}><InlineText text={b.text} /></p>;
       })}
     </div>
