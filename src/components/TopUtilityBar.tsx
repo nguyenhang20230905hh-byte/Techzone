@@ -26,6 +26,14 @@ export default function TopUtilityBar({ settings }: { settings: SiteSettings }) 
           </Link>
         </div>
         <div className="flex items-center gap-4">
+          {settings.hotline && (
+            <a
+              href={`tel:${settings.hotline.replace(/[^\d+]/g, "")}`}
+              className="font-medium hover:text-electric"
+            >
+              Hotline: <span className="font-bold text-hot">{settings.hotline}</span>
+            </a>
+          )}
           <a href={`mailto:${settings.contactEmail}`} className="hover:text-electric">
             Liên hệ
           </a>
