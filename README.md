@@ -152,6 +152,22 @@ git push -u origin main
 - Sửa banner quảng cáo đầu trang + 3 banner xen kẽ, slogan, email liên hệ — không cần sửa code.
 - Đánh dấu bài nổi bật trang chủ / bài Premium.
 
+### Đăng video trong bài viết
+
+Ở form đăng/sửa bài (chỉ ADMIN) có 2 nút cạnh "Chèn ảnh":
+- **🎬 Tải video lên** — MP4/WEBM/MOV (khuyên dùng MP4, H.264). Video tải thẳng từ trình duyệt lên
+  Vercel Blob (mặc định tối đa 200MB, đổi bằng `VIDEO_MAX_MB`). Có thể mất vài phút, không đóng trang.
+- **▶️ Link YouTube/Vimeo** — không tốn dung lượng lưu trữ, nên dùng cho video dài.
+
+Video là một dòng riêng trong nội dung: `@[video: chú thích](url)` (chú thích có thể bỏ). Cắt/dán dòng đó để
+đổi vị trí. Với bài Premium, dòng video **không** nằm trong phần xem trước cho người chưa có Premium.
+Khi sửa/xoá bài, video đã tải lên Blob mà không còn bài nào dùng sẽ được xoá cùng ảnh.
+
+### Thông tin liên hệ
+
+Email liên hệ, Hotline (thanh trên cùng) và SĐT/Zalo liên hệ quảng cáo (chân trang) chỉnh được tại
+**/admin → Cấu hình trang**. Giá trị mặc định: techzonelienhe@gmail.com · 04556 · 0333122005.
+
 ## 6. Giới hạn đã biết
 
 - Chưa có trang quên mật khẩu — có thể bổ sung sau bằng luồng gửi email reset qua Resend.
