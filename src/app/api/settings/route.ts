@@ -14,6 +14,8 @@ const EDITABLE_KEYS: (keyof SiteSettings)[] = [
   "topBanner",
   "inlineAds",
   "contactEmail",
+  "hotline",
+  "adPhone",
   "socialLinks",
 ];
 
