@@ -19,8 +19,15 @@ export type SiteSettings = {
   topBanner: TopBanner;
   inlineAds: InlineAd[];
   contactEmail: string;
+  /** Số hotline hiện ở thanh trên cùng (vd. "04556"). Để trống = ẩn. */
+  hotline: string;
+  /** Số điện thoại/Zalo nhận liên hệ quảng cáo, hiện ở chân trang. Để trống = ẩn cả khối. */
+  adPhone: string;
   socialLinks: { label: string; url: string }[];
 };
+
+/** Email mặc định cũ — nếu DB còn lưu đúng giá trị này thì tự chuyển sang email thật. */
+const LEGACY_CONTACT_EMAILS = ["lienhe@techzone.vn"];
 
 export const DEFAULT_SETTINGS: SiteSettings = {
   siteName: "TECHZONE",
@@ -52,7 +59,9 @@ export const DEFAULT_SETTINGS: SiteSettings = {
       linkUrl: "/dang-ky",
     },
   ],
-  contactEmail: "lienhe@techzone.vn",
+  contactEmail: "techzonelienhe@gmail.com",
+  hotline: "04556",
+  adPhone: "0333122005",
   socialLinks: [
     { label: "Facebook", url: "https://facebook.com" },
     { label: "YouTube", url: "https://youtube.com" },
@@ -75,7 +84,15 @@ function normalizeSettings(raw: Record<string, unknown>): SiteSettings {
   return {
     siteName: str(raw.siteName, d.siteName),
     slogan: str(raw.slogan, d.slogan),
-    contactEmail: str(raw.contactEmail, d.contactEmail),
+    // Trước đây mặc định là lienhe@techzone.vn (hộp thư chưa tồn tại). Admin từng bấm
+    // "Lưu cấu hình" thì giá trị cũ đó đã nằm trong DB và sẽ đè mặc định mới, nên coi
+    // nó như "chưa tuỳ chỉnh" và dùng email thật. Email nào khác do admin nhập vẫn được giữ.
+    contactEmail: (() => {
+      const v = str(raw.contactEmail, d.contactEmail).trim();
+      return !v || LEGACY_CONTACT_EMAILS.includes(v.toLowerCase()) ? d.contactEmail : v;
+    })(),
+    hotline: str(raw.hotline, d.hotline).trim(),
+    adPhone: str(raw.adPhone, d.adPhone).trim(),
     topBanner: {
       imageUrl: str(tb.imageUrl, d.topBanner.imageUrl) || d.topBanner.imageUrl,
       title: str(tb.title, d.topBanner.title),
