@@ -1,6 +1,11 @@
-export const metadata = { title: "Về chúng tôi — TECHZONE" };
+import { getSiteSettings } from "@/lib/settings";
 
-export default function AboutPage() {
+export const metadata = { title: "Về chúng tôi — TECHZONE" };
+// Email liên hệ lấy từ cấu hình admin (không hardcode) nên phải render theo từng request.
+export const revalidate = 0;
+
+export default async function AboutPage() {
+  const settings = await getSiteSettings();
   return (
     <div className="mx-auto max-w-3xl py-12">
       <h1 className="text-3xl font-extrabold text-navy">Về TECHZONE</h1>
@@ -66,7 +71,10 @@ export default function AboutPage() {
       <section className="mt-8 space-y-3">
         <h2 className="text-xl font-bold text-navy">Liên hệ</h2>
         <p className="leading-relaxed text-ink/80">
-          Email: <a href="mailto:lienhe@techzone.vn" className="text-electric hover:underline">lienhe@techzone.vn</a>
+          Email:{" "}
+          <a href={`mailto:${settings.contactEmail}`} className="text-electric hover:underline">
+            {settings.contactEmail}
+          </a>
         </p>
       </section>
     </div>
