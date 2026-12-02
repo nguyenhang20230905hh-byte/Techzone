@@ -69,13 +69,27 @@ export async function getHomeFeed() {
 
     const categoryBlocks = await Promise.all(
       HOME_CATEGORY_ORDER.map(async (slug) => {
-        const category = await prisma.category.findUnique({
-          where: { slug },
-          include: { children: { select: { id: true } } },
-        });
-        if (!category) return null;
         // Khối chuyên mục lớn gồm cả bài đăng ở các chuyên mục con của nó.
-        const categoryIds = [category.id, ...category.children.map((c) => c.id)];
+        // Nếu DB chưa có cột parentId (chưa chạy db:push) thì lùi về chỉ lấy chính nó,
+        // để các khối bài viết vẫn hiển thị thay vì mất sạch nội dung trang chủ.
+        let category: { id: string; slug: string; name: string } | null;
+        let childIds: string[] = [];
+        try {
+          const found = await prisma.category.findUnique({
+            where: { slug },
+            include: { children: { select: { id: true } } },
+          });
+          category = found;
+          childIds = found?.children.map((c) => c.id) ?? [];
+        } catch (err) {
+          console.error("[queries.getHomeFeed] chuyên mục con lỗi, dùng chế độ không có mục con", err);
+          category = await prisma.category.findUnique({
+            where: { slug },
+            select: { id: true, slug: true, name: true },
+          });
+        }
+        if (!category) return null;
+        const categoryIds = [category.id, ...childIds];
         const articles = await prisma.article.findMany({
           where: { status: "PUBLISHED", categoryId: { in: categoryIds } },
           orderBy: { publishedAt: "desc" },
@@ -133,13 +147,32 @@ function safeDate(s: string): Date | null {
 }
 
 export async function getCategoryPage(slug: string, filters: CategoryPageFilters) {
-  const category = await prisma.category.findUnique({
-    where: { slug },
-    include: {
-      parent: { select: { slug: true, name: true } },
-      children: { orderBy: { order: "asc" }, select: { id: true, slug: true, name: true } },
-    },
-  });
+  type CatInfo = {
+    id: string;
+    slug: string;
+    name: string;
+    description: string | null;
+    parent: { slug: string; name: string } | null;
+    children: { id: string; slug: string; name: string }[];
+  };
+  let category: CatInfo | null;
+  try {
+    category = await prisma.category.findUnique({
+      where: { slug },
+      include: {
+        parent: { select: { slug: true, name: true } },
+        children: { orderBy: { order: "asc" }, select: { id: true, slug: true, name: true } },
+      },
+    });
+  } catch (err) {
+    // DB chưa có cột parentId: vẫn hiện được chuyên mục (không có cha/con).
+    console.error("[queries.getCategoryPage] lỗi chuyên mục con", err);
+    const base = await prisma.category.findUnique({
+      where: { slug },
+      select: { id: true, slug: true, name: true, description: true },
+    });
+    category = base ? { ...base, parent: null, children: [] } : null;
+  }
   if (!category) return null;
 
   const page = safePage(filters.page);
@@ -193,16 +226,31 @@ export async function getCategoryPage(slug: string, filters: CategoryPageFilters
 }
 
 export async function getArticleBySlug(slug: string) {
-  return prisma.article.findUnique({
-    where: { slug, status: "PUBLISHED" },
-    include: {
-      category: {
-        select: { slug: true, name: true, parent: { select: { slug: true, name: true } } },
+  try {
+    return await prisma.article.findUnique({
+      where: { slug, status: "PUBLISHED" },
+      include: {
+        category: {
+          select: { slug: true, name: true, parent: { select: { slug: true, name: true } } },
+        },
+        author: { select: { name: true, bio: true, avatarUrl: true } },
+        tags: { include: { tag: true } },
       },
-      author: { select: { name: true, bio: true, avatarUrl: true } },
-      tags: { include: { tag: true } },
-    },
-  });
+    });
+  } catch (err) {
+    // DB chưa có cột parentId: vẫn đọc được bài, chỉ thiếu breadcrumb cha.
+    console.error("[queries.getArticleBySlug] lỗi chuyên mục cha", err);
+    const a = await prisma.article.findUnique({
+      where: { slug, status: "PUBLISHED" },
+      include: {
+        category: { select: { slug: true, name: true } },
+        author: { select: { name: true, bio: true, avatarUrl: true } },
+        tags: { include: { tag: true } },
+      },
+    });
+    if (!a) return null;
+    return { ...a, category: { ...a.category, parent: null as { slug: string; name: string } | null } };
+  }
 }
 
 export async function getRelatedArticles(categoryId: string, excludeSlug: string) {
@@ -214,6 +262,7 @@ export async function getRelatedArticles(categoryId: string, excludeSlug: string
   });
   if (same.length >= 4) return same;
 
+  try {
   // Chưa đủ 4 bài: bổ sung từ cùng chuyên mục lớn (cha hoặc các chuyên mục con anh em).
   const cat = await prisma.category.findUnique({
     where: { id: categoryId },
@@ -235,6 +284,10 @@ export async function getRelatedArticles(categoryId: string, excludeSlug: string
     select: CARD_SELECT,
   });
   return [...same, ...extra];
+  } catch (err) {
+    console.error("[queries.getRelatedArticles]", err);
+    return same;
+  }
 }
 
 export async function searchArticles(query: string, filters: CategoryPageFilters) {
