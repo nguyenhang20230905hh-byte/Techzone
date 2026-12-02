@@ -69,6 +69,7 @@ export default async function AdminPage() {
               name: c.name,
               slug: c.slug,
               showOnHome: c.showOnHome,
+              parentId: c.parentId,
             }))}
           />
         </section>
