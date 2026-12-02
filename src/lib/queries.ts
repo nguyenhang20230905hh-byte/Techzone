@@ -69,10 +69,15 @@ export async function getHomeFeed() {
 
     const categoryBlocks = await Promise.all(
       HOME_CATEGORY_ORDER.map(async (slug) => {
-        const category = await prisma.category.findUnique({ where: { slug } });
+        const category = await prisma.category.findUnique({
+          where: { slug },
+          include: { children: { select: { id: true } } },
+        });
         if (!category) return null;
+        // Khối chuyên mục lớn gồm cả bài đăng ở các chuyên mục con của nó.
+        const categoryIds = [category.id, ...category.children.map((c) => c.id)];
         const articles = await prisma.article.findMany({
-          where: { status: "PUBLISHED", categoryId: category.id },
+          where: { status: "PUBLISHED", categoryId: { in: categoryIds } },
           orderBy: { publishedAt: "desc" },
           take: 4,
           select: CARD_SELECT,
@@ -128,11 +133,19 @@ function safeDate(s: string): Date | null {
 }
 
 export async function getCategoryPage(slug: string, filters: CategoryPageFilters) {
-  const category = await prisma.category.findUnique({ where: { slug } });
+  const category = await prisma.category.findUnique({
+    where: { slug },
+    include: {
+      parent: { select: { slug: true, name: true } },
+      children: { orderBy: { order: "asc" }, select: { id: true, slug: true, name: true } },
+    },
+  });
   if (!category) return null;
 
   const page = safePage(filters.page);
-  const where: any = { status: "PUBLISHED", categoryId: category.id };
+  // Chuyên mục lớn hiển thị cả bài của các chuyên mục con; chuyên mục con chỉ hiện bài của chính nó.
+  const categoryIds = [category.id, ...category.children.map((c) => c.id)];
+  const where: any = { status: "PUBLISHED", categoryId: { in: categoryIds } };
 
   // Lọc theo "tác giả đăng" (bút danh chọn lúc đăng bài, xem lib/constants.ts)
   // — bài cũ chưa có authorName thì vẫn khớp được bằng tên tài khoản đăng.
@@ -183,7 +196,9 @@ export async function getArticleBySlug(slug: string) {
   return prisma.article.findUnique({
     where: { slug, status: "PUBLISHED" },
     include: {
-      category: { select: { slug: true, name: true } },
+      category: {
+        select: { slug: true, name: true, parent: { select: { slug: true, name: true } } },
+      },
       author: { select: { name: true, bio: true, avatarUrl: true } },
       tags: { include: { tag: true } },
     },
@@ -191,12 +206,35 @@ export async function getArticleBySlug(slug: string) {
 }
 
 export async function getRelatedArticles(categoryId: string, excludeSlug: string) {
-  return prisma.article.findMany({
+  const same = await prisma.article.findMany({
     where: { status: "PUBLISHED", categoryId, slug: { not: excludeSlug } },
     orderBy: { publishedAt: "desc" },
     take: 4,
     select: CARD_SELECT,
   });
+  if (same.length >= 4) return same;
+
+  // Chưa đủ 4 bài: bổ sung từ cùng chuyên mục lớn (cha hoặc các chuyên mục con anh em).
+  const cat = await prisma.category.findUnique({
+    where: { id: categoryId },
+    select: { parentId: true, children: { select: { id: true } } },
+  });
+  const rootId = cat?.parentId ?? categoryId;
+  const family = await prisma.category.findMany({
+    where: { OR: [{ id: rootId }, { parentId: rootId }] },
+    select: { id: true },
+  });
+  const extra = await prisma.article.findMany({
+    where: {
+      status: "PUBLISHED",
+      categoryId: { in: family.map((c) => c.id) },
+      slug: { notIn: [excludeSlug, ...same.map((a) => a.slug)] },
+    },
+    orderBy: { publishedAt: "desc" },
+    take: 4 - same.length,
+    select: CARD_SELECT,
+  });
+  return [...same, ...extra];
 }
 
 export async function searchArticles(query: string, filters: CategoryPageFilters) {
