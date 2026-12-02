@@ -88,15 +88,31 @@ export default function CategoryNav({ categories }: { categories: NavCategory[] 
           <ul className="flex flex-col">
             {links.map((c) => {
               const href = c.slug ? `/category/${c.slug}` : "/";
+              const kids = c.children ?? [];
               return (
-                <li key={c.slug || "home-m"}>
+                <li key={c.slug || "home-m"} className="border-b border-line">
                   <Link
                     href={href}
                     onClick={() => setOpen(false)}
-                    className="block border-b border-line py-2.5 text-sm font-medium text-ink/85"
+                    className="block py-2.5 text-sm font-medium text-ink/85"
                   >
                     {c.name}
                   </Link>
+                  {kids.length > 0 && (
+                    <ul className="mb-2 ml-3 border-l border-line pl-3">
+                      {kids.map((k) => (
+                        <li key={k.slug}>
+                          <Link
+                            href={`/category/${k.slug}`}
+                            onClick={() => setOpen(false)}
+                            className="block py-1.5 text-sm text-ink/65"
+                          >
+                            {k.name}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </li>
               );
             })}
