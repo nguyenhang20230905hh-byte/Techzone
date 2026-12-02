@@ -6,7 +6,9 @@ import { prisma } from "@/lib/prisma";
 import { slugify } from "@/lib/utils";
 
 export async function GET() {
-  const categories = await prisma.category.findMany({ orderBy: { order: "asc" } });
+  const categories = await prisma.category.findMany({
+    orderBy: [{ order: "asc" }],
+  });
   return NextResponse.json(categories);
 }
 
@@ -14,6 +16,8 @@ const schema = z.object({
   name: z.string().trim().min(2).max(60),
   description: z.string().trim().max(300).optional(),
   showOnHome: z.boolean().optional(),
+  // Có parentId = tạo chuyên mục con của chuyên mục lớn đó (chỉ 1 cấp).
+  parentId: z.string().min(1).optional(),
 });
 
 export async function POST(req: Request) {
@@ -37,13 +41,29 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Chuyên mục này đã tồn tại." }, { status: 409 });
   }
 
+  let parentId: string | null = null;
+  if (parsed.data.parentId) {
+    const parent = await prisma.category.findUnique({ where: { id: parsed.data.parentId } });
+    if (!parent) {
+      return NextResponse.json({ error: "Chuyên mục lớn không tồn tại." }, { status: 400 });
+    }
+    if (parent.parentId) {
+      return NextResponse.json(
+        { error: "Chỉ hỗ trợ 1 cấp chuyên mục con, không thể tạo con của chuyên mục con." },
+        { status: 400 }
+      );
+    }
+    parentId = parent.id;
+  }
+
   const maxOrder = await prisma.category.aggregate({ _max: { order: true } });
   const category = await prisma.category.create({
     data: {
       name: parsed.data.name,
       slug,
       description: parsed.data.description,
-      showOnHome: parsed.data.showOnHome ?? true,
+      showOnHome: parentId ? false : parsed.data.showOnHome ?? true,
+      parentId,
       order: (maxOrder._max.order ?? 0) + 1,
     },
   });
