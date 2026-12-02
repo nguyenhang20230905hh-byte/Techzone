@@ -5,7 +5,8 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import SearchBox from "@/components/SearchBox";
 
-export type NavCategory = { slug: string; name: string };
+export type NavSubCategory = { slug: string; name: string };
+export type NavCategory = { slug: string; name: string; children?: NavSubCategory[] };
 
 export default function CategoryNav({ categories }: { categories: NavCategory[] }) {
   const pathname = usePathname();
@@ -31,22 +32,47 @@ export default function CategoryNav({ categories }: { categories: NavCategory[] 
           </svg>
         </button>
 
-        <ul className="hidden items-center gap-1 overflow-x-auto md:flex">
+        {/* Không dùng overflow ở đây: menu con là phần tử absolute, overflow sẽ cắt mất nó. */}
+        <ul className="hidden items-center gap-1 md:flex">
           {links.map((c) => {
             const href = c.slug ? `/category/${c.slug}` : "/";
-            const isActive = c.slug ? pathname?.startsWith(`/category/${c.slug}`) : pathname === "/";
+            const kids = c.children ?? [];
+            const isActive = c.slug
+              ? pathname?.startsWith(`/category/${c.slug}`) ||
+                kids.some((k) => pathname?.startsWith(`/category/${k.slug}`))
+              : pathname === "/";
             return (
-              <li key={c.slug || "home"}>
+              // group: menu con chỉ hiện khi rê chuột vào mục lớn (hoặc khi tab bàn phím vào trong nó).
+              <li key={c.slug || "home"} className="group relative">
                 <Link
                   href={href}
                   className={`block whitespace-nowrap border-b-2 px-3 py-3 text-sm font-semibold transition ${
                     isActive
                       ? "border-electric text-electric"
-                      : "border-transparent text-ink/80 hover:border-electric/40 hover:text-electric"
+                      : "border-transparent text-ink/80 group-hover:border-electric/40 group-hover:text-electric"
                   }`}
                 >
                   {c.name}
                 </Link>
+                {kids.length > 0 && (
+                  <ul className="invisible absolute left-0 top-full z-50 min-w-[230px] rounded-b border border-t-2 border-line border-t-electric bg-white py-1.5 opacity-0 shadow-lg transition group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
+                    {kids.map((k) => {
+                      const kidActive = pathname?.startsWith(`/category/${k.slug}`);
+                      return (
+                        <li key={k.slug}>
+                          <Link
+                            href={`/category/${k.slug}`}
+                            className={`block whitespace-nowrap px-4 py-2 text-sm transition hover:bg-mist hover:text-electric ${
+                              kidActive ? "font-semibold text-electric" : "text-ink/80"
+                            }`}
+                          >
+                            {k.name}
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
               </li>
             );
           })}
