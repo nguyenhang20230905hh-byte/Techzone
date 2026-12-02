@@ -12,6 +12,7 @@ const EDITABLE_KEYS: (keyof SiteSettings)[] = [
   "siteName",
   "slogan",
   "topBanner",
+  "headerBanner",
   "inlineAds",
   "contactEmail",
   "hotline",
