@@ -64,12 +64,35 @@ export default async function CategoryPage({
         <Link href="/" className="hover:text-electric">
           Trang chủ
         </Link>
+        {result.category.parent && (
+          <>
+            <span className="mx-1.5">›</span>
+            <Link href={`/category/${result.category.parent.slug}`} className="hover:text-electric">
+              {result.category.parent.name}
+            </Link>
+          </>
+        )}
         <span className="mx-1.5">›</span>
         <span className="font-medium text-ink">{result.category.name}</span>
       </nav>
       <h1 className="text-2xl font-extrabold text-navy sm:text-3xl">{result.category.name}</h1>
       {result.category.description && (
         <p className="mt-2 max-w-2xl text-sm text-ink/60">{result.category.description}</p>
+      )}
+
+      {result.category.children.length > 0 && (
+        <ul className="mt-4 flex flex-wrap gap-2">
+          {result.category.children.map((k) => (
+            <li key={k.slug}>
+              <Link
+                href={`/category/${k.slug}`}
+                className="inline-block rounded-full border border-line bg-mist px-3 py-1 text-xs font-medium text-ink/70 hover:border-electric hover:text-electric"
+              >
+                {k.name}
+              </Link>
+            </li>
+          ))}
+        </ul>
       )}
 
       <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-3">
