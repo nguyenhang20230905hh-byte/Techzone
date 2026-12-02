@@ -13,10 +13,19 @@ export type InlineAd = {
   linkUrl: string;
 };
 
+/** Banner quảng cáo dạng dải ngang đặt ngay dưới logo (trên menu chuyên mục). */
+export type HeaderBanner = {
+  enabled: boolean;
+  imageUrl: string;
+  alt: string;
+  linkUrl: string;
+};
+
 export type SiteSettings = {
   siteName: string;
   slogan: string;
   topBanner: TopBanner;
+  headerBanner: HeaderBanner;
   inlineAds: InlineAd[];
   contactEmail: string;
   /** Số hotline hiện ở thanh trên cùng (vd. "04556"). Để trống = ẩn. */
@@ -38,6 +47,12 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     title: "TECHZONE EXPO 2026",
     subtitle: "Sự kiện công nghệ dành cho người trẻ — đăng ký tham dự miễn phí",
     linkUrl: "/ve-chung-toi",
+  },
+  headerBanner: {
+    enabled: true,
+    imageUrl: "/ads/habeco-tet-2027.jpg",
+    alt: "Bia Hà Nội — Vị bia làm nên sắc Tết 2027, mở thùng trúng ngay 150 triệu đồng",
+    linkUrl: "https://habeco.com.vn/?page=home",
   },
   inlineAds: [
     {
@@ -79,6 +94,7 @@ const str = (v: unknown, fallback: string) => (typeof v === "string" ? v : fallb
 function normalizeSettings(raw: Record<string, unknown>): SiteSettings {
   const d = DEFAULT_SETTINGS;
   const tb = (raw.topBanner && typeof raw.topBanner === "object" ? raw.topBanner : {}) as Record<string, unknown>;
+  const hb = (raw.headerBanner && typeof raw.headerBanner === "object" ? raw.headerBanner : {}) as Record<string, unknown>;
   const ads = Array.isArray(raw.inlineAds) ? raw.inlineAds : d.inlineAds;
   const links = Array.isArray(raw.socialLinks) ? raw.socialLinks : d.socialLinks;
   return {
@@ -98,6 +114,12 @@ function normalizeSettings(raw: Record<string, unknown>): SiteSettings {
       title: str(tb.title, d.topBanner.title),
       subtitle: str(tb.subtitle, d.topBanner.subtitle),
       linkUrl: str(tb.linkUrl, d.topBanner.linkUrl) || "/",
+    },
+    headerBanner: {
+      enabled: typeof hb.enabled === "boolean" ? hb.enabled : d.headerBanner.enabled,
+      imageUrl: str(hb.imageUrl, d.headerBanner.imageUrl) || d.headerBanner.imageUrl,
+      alt: str(hb.alt, d.headerBanner.alt),
+      linkUrl: str(hb.linkUrl, d.headerBanner.linkUrl) || "/",
     },
     inlineAds: ads
       .filter((a): a is Record<string, unknown> => Boolean(a) && typeof a === "object")
