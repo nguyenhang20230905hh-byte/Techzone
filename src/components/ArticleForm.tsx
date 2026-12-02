@@ -9,7 +9,7 @@ import { getVideoEmbed } from "@/lib/utils";
 
 const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
 
-type Category = { id: string; name: string };
+type Category = { id: string; name: string; parentId: string | null };
 
 type InitialData = {
   slug: string;
@@ -332,11 +332,29 @@ export default function ArticleForm({
             onChange={(e) => setCategoryId(e.target.value)}
             className="w-full rounded border border-line px-3 py-2 text-sm outline-none focus:border-electric"
           >
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
+            {/* Chuyên mục lớn là nhóm; chọn "Chung" để đăng thẳng vào chuyên mục lớn, hoặc chọn 1 chuyên mục con. */}
+            {categories
+              .filter((r) => !r.parentId)
+              .map((root) => {
+                const kids = categories.filter((k) => k.parentId === root.id);
+                if (kids.length === 0) {
+                  return (
+                    <option key={root.id} value={root.id}>
+                      {root.name}
+                    </option>
+                  );
+                }
+                return (
+                  <optgroup key={root.id} label={root.name}>
+                    <option value={root.id}>{root.name} — Chung</option>
+                    {kids.map((k) => (
+                      <option key={k.id} value={k.id}>
+                        {k.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                );
+              })}
           </select>
         </div>
         <div>
