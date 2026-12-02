@@ -46,8 +46,14 @@ model Category {
   showOnHome  Boolean   @default(true)
   createdAt   DateTime  @default(now())
 
+  // Chuyên mục con: parentId trỏ tới chuyên mục lớn (null = chuyên mục lớn). Chỉ 1 cấp.
+  parentId    String?
+  parent      Category?  @relation("CategoryChildren", fields: [parentId], references: [id])
+  children    Category[] @relation("CategoryChildren")
+
   articles    Article[]
 
+  @@index([parentId])
   @@map("categories")
 }
 
