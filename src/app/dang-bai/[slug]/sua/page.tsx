@@ -17,7 +17,7 @@ export default async function EditArticlePage({ params }: { params: { slug: stri
 
   const [article, categories] = await Promise.all([
     prisma.article.findUnique({ where: { slug: params.slug } }),
-    prisma.category.findMany({ orderBy: { order: "asc" }, select: { id: true, name: true } }),
+    prisma.category.findMany({ orderBy: { order: "asc" }, select: { id: true, name: true, parentId: true } }),
   ]);
 
   if (!article) notFound();
