@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { HABECO_BANNER_DATA_URI } from "@/lib/habecoBannerData";
 import type { TopBanner, InlineAd, HeaderBanner as HeaderBannerData } from "@/lib/settings";
 
 export function TopAdBanner({ banner }: { banner: TopBanner }) {
@@ -72,6 +73,8 @@ export function InlineAdStrip({ ads }: { ads: InlineAd[] }) {
 export function HeaderBanner({ banner }: { banner: HeaderBannerData }) {
   if (!banner.enabled || !banner.imageUrl) return null;
   const isExternal = /^https?:\/\//i.test(banner.linkUrl);
+  // "builtin:habeco-tet-2027" = ảnh nhúng sẵn trong code; còn lại là URL ảnh bình thường.
+  const src = banner.imageUrl === "builtin:habeco-tet-2027" ? HABECO_BANNER_DATA_URI : banner.imageUrl;
 
   const content = (
     <>
@@ -79,7 +82,7 @@ export function HeaderBanner({ banner }: { banner: HeaderBannerData }) {
         QUẢNG CÁO
       </span>
       <Image
-        src={banner.imageUrl}
+        src={src}
         alt={banner.alt}
         width={1920}
         height={300}
