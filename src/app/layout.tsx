@@ -8,7 +8,7 @@ import Header from "@/components/Header";
 import TopUtilityBar from "@/components/TopUtilityBar";
 import CategoryNav from "@/components/CategoryNav";
 import Footer from "@/components/Footer";
-import { TopAdBanner } from "@/components/AdBanner";
+import { TopAdBanner, HeaderBanner } from "@/components/AdBanner";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -33,11 +33,20 @@ export const metadata: Metadata = {
     "TECHZONE là tạp chí điện tử công nghệ dành cho người trẻ Việt Nam: AI, thiết bị số, kỹ năng số và các xu hướng công nghệ.",
 };
 
+// Chỉ lấy chuyên mục lớn (parentId = null) kèm danh sách chuyên mục con để menu hover hiển thị.
 async function getNavCategories() {
   const categories = await prisma.category
-    .findMany({ orderBy: { order: "asc" } })
+    .findMany({
+      where: { parentId: null },
+      orderBy: { order: "asc" },
+      include: { children: { orderBy: { order: "asc" }, select: { slug: true, name: true } } },
+    })
     .catch(() => []);
-  return categories.map((c) => ({ slug: c.slug, name: c.name }));
+  return categories.map((c) => ({
+    slug: c.slug,
+    name: c.name,
+    children: c.children,
+  }));
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -74,6 +83,7 @@ gtag('config', '${gaId}');`}
           <TopAdBanner banner={settings.topBanner} />
           <TopUtilityBar settings={settings} />
           <Header slogan={settings.slogan} isAdmin={isAdmin} />
+          <HeaderBanner banner={settings.headerBanner} />
           <CategoryNav categories={categories} />
           <main className="mx-auto max-w-shell px-4">{children}</main>
           <Footer categories={categories} settings={settings} />
