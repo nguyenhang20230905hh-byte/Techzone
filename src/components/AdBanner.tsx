@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import type { TopBanner, InlineAd } from "@/lib/settings";
+import type { TopBanner, InlineAd, HeaderBanner as HeaderBannerData } from "@/lib/settings";
 
 export function TopAdBanner({ banner }: { banner: TopBanner }) {
   return (
@@ -59,6 +59,51 @@ export function InlineAdStrip({ ads }: { ads: InlineAd[] }) {
             </div>
           </Link>
         ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Banner dải ngang ngay dưới logo, phía trên menu chuyên mục (kiểu báo điện tử).
+ * Link ngoài (http/https) mở tab mới với rel="sponsored" — đây là quảng cáo trả phí.
+ * Tắt/đổi ảnh/đổi link ở /admin → Cấu hình trang, không cần sửa code.
+ */
+export function HeaderBanner({ banner }: { banner: HeaderBannerData }) {
+  if (!banner.enabled || !banner.imageUrl) return null;
+  const isExternal = /^https?:\/\//i.test(banner.linkUrl);
+
+  const content = (
+    <>
+      <span className="absolute left-1.5 top-1.5 z-10 rounded bg-black/55 px-1.5 py-0.5 text-[9px] font-semibold tracking-wide text-white">
+        QUẢNG CÁO
+      </span>
+      <Image
+        src={banner.imageUrl}
+        alt={banner.alt}
+        width={1920}
+        height={300}
+        priority
+        unoptimized
+        sizes="(max-width: 1200px) 100vw, 1200px"
+        className="h-auto w-full"
+      />
+    </>
+  );
+  const cls = "relative block overflow-hidden rounded-sm";
+
+  return (
+    <div className="border-b border-line bg-white">
+      <div className="mx-auto max-w-shell px-4 py-3">
+        {isExternal ? (
+          <a href={banner.linkUrl} target="_blank" rel="noopener noreferrer sponsored" className={cls}>
+            {content}
+          </a>
+        ) : (
+          <Link href={banner.linkUrl} className={cls}>
+            {content}
+          </Link>
+        )}
       </div>
     </div>
   );
