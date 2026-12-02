@@ -162,6 +162,14 @@ export default async function ArticleDetailPage({ params }: { params: { slug: st
         <Link href="/" className="hover:text-electric">
           Trang chủ
         </Link>
+        {article.category.parent && (
+          <>
+            <span className="mx-1.5">›</span>
+            <Link href={`/category/${article.category.parent.slug}`} className="hover:text-electric">
+              {article.category.parent.name}
+            </Link>
+          </>
+        )}
         <span className="mx-1.5">›</span>
         <Link href={`/category/${article.category.slug}`} className="hover:text-electric">
           {article.category.name}
