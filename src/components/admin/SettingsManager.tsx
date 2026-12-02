@@ -68,6 +68,46 @@ export default function SettingsManager({ initial }: { initial: SiteSettings }) 
       </div>
 
       <fieldset className="rounded border border-line p-3">
+        <legend className="px-1 text-sm font-semibold text-ink/70">Banner dưới logo (dải ngang)</legend>
+        <div className="space-y-2">
+          <label className="flex items-center gap-2 text-sm text-ink/70">
+            <input
+              type="checkbox"
+              checked={settings.headerBanner.enabled}
+              onChange={(e) =>
+                setSettings({ ...settings, headerBanner: { ...settings.headerBanner, enabled: e.target.checked } })
+              }
+            />
+            Hiển thị banner này
+          </label>
+          <input
+            value={settings.headerBanner.imageUrl}
+            onChange={(e) =>
+              setSettings({ ...settings, headerBanner: { ...settings.headerBanner, imageUrl: e.target.value } })
+            }
+            placeholder="URL ảnh (tỉ lệ khuyến nghị 1920×300)"
+            className="w-full rounded border border-line px-3 py-1.5 text-sm"
+          />
+          <input
+            value={settings.headerBanner.linkUrl}
+            onChange={(e) =>
+              setSettings({ ...settings, headerBanner: { ...settings.headerBanner, linkUrl: e.target.value } })
+            }
+            placeholder="Đường dẫn khi bấm vào"
+            className="w-full rounded border border-line px-3 py-1.5 text-sm"
+          />
+          <input
+            value={settings.headerBanner.alt}
+            onChange={(e) =>
+              setSettings({ ...settings, headerBanner: { ...settings.headerBanner, alt: e.target.value } })
+            }
+            placeholder="Mô tả ảnh (alt)"
+            className="w-full rounded border border-line px-3 py-1.5 text-sm"
+          />
+        </div>
+      </fieldset>
+
+      <fieldset className="rounded border border-line p-3">
         <legend className="px-1 text-sm font-semibold text-ink/70">Banner quảng cáo đầu trang</legend>
         <div className="space-y-2">
           <input
