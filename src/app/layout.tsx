@@ -35,18 +35,20 @@ export const metadata: Metadata = {
 
 // Chỉ lấy chuyên mục lớn (parentId = null) kèm danh sách chuyên mục con để menu hover hiển thị.
 async function getNavCategories() {
-  const categories = await prisma.category
-    .findMany({
+  try {
+    const categories = await prisma.category.findMany({
       where: { parentId: null },
       orderBy: { order: "asc" },
       include: { children: { orderBy: { order: "asc" }, select: { slug: true, name: true } } },
-    })
-    .catch(() => []);
-  return categories.map((c) => ({
-    slug: c.slug,
-    name: c.name,
-    children: c.children,
-  }));
+    });
+    return categories.map((c) => ({ slug: c.slug, name: c.name, children: c.children }));
+  } catch {
+    // DB chưa có cột parentId (chưa chạy db:push): vẫn hiện menu chuyên mục, chỉ thiếu mục con.
+    const categories = await prisma.category
+      .findMany({ orderBy: { order: "asc" }, select: { slug: true, name: true } })
+      .catch(() => []);
+    return categories.map((c) => ({ slug: c.slug, name: c.name, children: [] as { slug: string; name: string }[] }));
+  }
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
