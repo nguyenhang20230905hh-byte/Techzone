@@ -50,7 +50,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   },
   headerBanner: {
     enabled: true,
-    imageUrl: "/ads/habeco-tet-2027.jpg",
+    imageUrl: "builtin:habeco-tet-2027", // ảnh nhúng sẵn, xem src/lib/habecoBannerData.ts
     alt: "Bia Hà Nội — Vị bia làm nên sắc Tết 2027, mở thùng trúng ngay 150 triệu đồng",
     linkUrl: "https://habeco.com.vn/?page=home",
   },
