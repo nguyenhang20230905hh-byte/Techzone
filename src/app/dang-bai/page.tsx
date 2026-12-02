@@ -25,7 +25,7 @@ export default async function SubmitArticlePage() {
 
   const categories = await prisma.category.findMany({
     orderBy: { order: "asc" },
-    select: { id: true, name: true },
+    select: { id: true, name: true, parentId: true },
   });
 
   return (
