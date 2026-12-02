@@ -33,6 +33,13 @@ export async function DELETE(_req: Request, { params }: { params: { id: string }
   if (!(await requireAdmin())) {
     return NextResponse.json({ error: "Chỉ quản trị viên được xoá chuyên mục." }, { status: 403 });
   }
+  const childCount = await prisma.category.count({ where: { parentId: params.id } });
+  if (childCount > 0) {
+    return NextResponse.json(
+      { error: `Chuyên mục còn ${childCount} chuyên mục con, hãy xoá hoặc chuyển chúng trước.` },
+      { status: 400 }
+    );
+  }
   const articleCount = await prisma.article.count({ where: { categoryId: params.id } });
   if (articleCount > 0) {
     return NextResponse.json(
