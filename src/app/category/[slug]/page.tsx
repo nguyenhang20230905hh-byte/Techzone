@@ -15,8 +15,18 @@ export async function generateMetadata({
 }: {
   params: { slug: string };
 }): Promise<Metadata> {
-  const category = await prisma.category.findUnique({ where: { slug: params.slug } });
-  return { title: category ? `${category.name} — TECHZONE` : "Chuyên mục — TECHZONE" };
+  // Chỉ select cột cần dùng + bọc try/catch: findUnique không select sẽ đọc cả cột parentId,
+  // nếu DB production chưa chạy `db:push` thì ném lỗi và làm sập cả trang chuyên mục.
+  try {
+    const category = await prisma.category.findUnique({
+      where: { slug: params.slug },
+      select: { name: true },
+    });
+    return { title: category ? `${category.name} — TECHZONE` : "Chuyên mục — TECHZONE" };
+  } catch (err) {
+    console.error("[category.generateMetadata]", err);
+    return { title: "Chuyên mục — TECHZONE" };
+  }
 }
 
 export default async function CategoryPage({
